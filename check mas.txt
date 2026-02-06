@@ -1,0 +1,102 @@
+-- // CẤU HÌNH //
+local TargetMastery = 350 -- Mốc mastery cần đạt
+
+-- // SERVICES //
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
+local LocalPlayer = Players.LocalPlayer
+
+-- // HÀM TRANG BỊ VŨ KHÍ //
+local function EquipWeapon(itemName)
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local tool = char:FindFirstChild(itemName)
+    if not tool then
+        local backpackTool = LocalPlayer.Backpack:FindFirstChild(itemName)
+        if backpackTool then
+            LocalPlayer.Character.Humanoid:EquipTool(backpackTool)
+            print(">>> Đang trang bị: " .. itemName)
+        else
+            CommF:InvokeServer("LoadItem", itemName)
+            print(">>> Gọi Remote trang bị: " .. itemName)
+        end
+    end
+end
+
+-- // HÀM LƯU FILE HOÀN THÀNH //
+local function SaveCompletedFile()
+    local fileName = LocalPlayer.Name .. ".txt"
+    local content = "Completed-Mastery"
+    pcall(function()
+        writefile(fileName, content)
+        print(">>> [SUCCESS] Đã lưu file: " .. fileName)
+    end)
+end
+
+-- // CHỜ TỌA ĐỘ //
+local function WaitForPosition()
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local root = char:WaitForChild("HumanoidRootPart")
+    
+    -- Chờ đến khi Position không phải mặc định (0,0,0)
+    repeat
+        wait(0.5)
+    until root.Position.Magnitude > 0
+    print(">>> Tọa độ đã lấy: " .. tostring(root.Position))
+end
+
+-- // LOGIC CHÍNH //
+task.spawn(function()
+    print(">>> Script Auto Check Mastery (Yama & Tushita) bắt đầu chạy...")
+    
+    -- Chờ lấy tọa độ trước
+    WaitForPosition()
+
+    while task.wait(5) do
+        local success, inventory = pcall(function() 
+            return CommF:InvokeServer("getInventory") 
+        end)
+
+        if success and inventory then
+            local yamaMas = -1
+            local tushitaMas = -1
+            local hasYama = false
+            local hasTushita = false
+
+            for _, item in pairs(inventory) do
+                if item.Name == "Yama" then
+                    yamaMas = item.Mastery or 0
+                    hasYama = true
+                elseif item.Name == "Tushita" then
+                    tushitaMas = item.Mastery or 0
+                    hasTushita = true
+                end
+            end
+
+            print("--- Checking Status ---")
+            print("Yama Mastery: " .. yamaMas)
+            print("Tushita Mastery: " .. tushitaMas)
+
+            if hasYama and hasTushita and yamaMas >= TargetMastery and tushitaMas >= TargetMastery then
+                print(">>> ĐÃ ĐẠT ĐỦ MASTERY CẢ 2 KIẾM!")
+                SaveCompletedFile()
+                break
+            end
+
+            if hasYama and yamaMas < TargetMastery then
+                print(">>> Yama chưa đủ mastery ("..yamaMas.."). Đang Equip Yama...")
+                EquipWeapon("Yama")
+            elseif hasTushita and tushitaMas < TargetMastery then
+                print(">>> Tushita chưa đủ mastery ("..tushitaMas.."). Đang Equip Tushita...")
+                EquipWeapon("Tushita")
+            else
+                print(">>> Đang chờ hoặc thiếu kiếm...")
+                if not hasYama and not hasTushita then
+                    print("!!! Cảnh báo: Bạn chưa sở hữu cả Yama và Tushita.")
+                end
+            end
+        else
+            warn("Lỗi lấy Inventory, thử lại sau...")
+        end
+    end
+end)

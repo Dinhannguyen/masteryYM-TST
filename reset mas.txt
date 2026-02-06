@@ -1,0 +1,80 @@
+local function AutoResetAndBuildSword()
+    -- // Services //
+    local Players = game:GetService("Players")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
+    local LocalPlayer = Players.LocalPlayer
+    
+    -- Cấu hình chỉ số tối đa (Max level hiện tại là 2550)
+    local MaxStat = 2800  
+
+    -- // Lấy dữ liệu Stats hiện tại //
+    local Data = LocalPlayer:WaitForChild("Data")
+    local Stats = Data:WaitForChild("Stats")
+    
+    local Melee = Stats:FindFirstChild("Melee").Level.Value
+    local Defense = Stats:FindFirstChild("Defense").Level.Value
+    local Sword = Stats:FindFirstChild("Sword").Level.Value
+    local Gun = Stats:FindFirstChild("Gun").Level.Value
+    local BloxFruit = Stats:FindFirstChild("Demon Fruit").Level.Value
+
+    print("--- KIỂM TRA CHỈ SỐ ---")
+    print("Gun: " .. Gun .. " | Blox Fruit: " .. BloxFruit)
+
+    -- // BƯỚC 1: KIỂM TRA ĐIỀU KIỆN //
+    if Gun > 200 or BloxFruit > 200 then
+        print(">>> Phát hiện chỉ số Gun hoặc Fruit > 200. Tiến hành Reset Stats...")
+        
+        -- // BƯỚC 2: GỌI REMOTE RESET (REFUND) //
+        -- Lưu ý: Remote này thường tốn 2,500 Fragments (Plokster)
+        CommF:InvokeServer("BlackbeardReward", "Refund", "2")
+        
+        print(">>> Đã gửi lệnh Reset. Đợi 2 giây để Server xử lý...")
+        task.wait(2) -- Đợi server trả lại điểm
+        
+        -- // BƯỚC 3: CỘNG LẠI ĐIỂM (MELEE, DEFENSE, SWORD) //
+        print(">>> Bắt đầu nâng điểm vào Melee, Defense, Sword...")
+        
+        -- Hàm cộng điểm nhanh
+        local function AddPoint(statName)
+            local points = Data.Points.Value
+            if points > 0 then
+                -- Tính số điểm cần cộng để đạt max (2550)
+                local currentStat = Stats[statName].Level.Value
+                local needed = MaxStat - currentStat
+                
+                -- Nếu chỉ số đó chưa max
+                if needed > 0 then
+                    -- Cộng tối đa số điểm mình đang có, nhưng không vượt quá MaxStat
+                    local amountToAdd = math.min(points, needed)
+                    CommF:InvokeServer("AddPoint", statName, amountToAdd)
+                    print(" + Cộng " .. amountToAdd .. " vào " .. statName)
+                end
+            end
+        end
+
+        -- Vòng lặp cộng đến khi hết điểm
+        -- Thứ tự ưu tiên: Melee -> Defense -> Sword
+        while Data.Points.Value > 0 do
+            AddPoint("Melee")
+            AddPoint("Defense")
+            AddPoint("Sword")
+            
+            -- Nếu cả 3 đều đã Max 2550 thì dừng
+            if Stats.Melee.Level.Value >= MaxStat and 
+               Stats.Defense.Level.Value >= MaxStat and 
+               Stats.Sword.Level.Value >= MaxStat then
+                print(">>> Tất cả chỉ số (Melee, Def, Sword) đã Max!")
+                break
+            end
+            task.wait(0.1) -- Delay nhỏ để tránh crash
+        end
+        
+        print(">>> Hoàn tất quá trình nâng lại chỉ số!")
+    else
+        print(">>> Chỉ số ổn định (Gun và Fruit đều <= 200). Không cần Reset.")
+    end
+end
+
+-- Chạy script
+AutoResetAndBuildSword()
